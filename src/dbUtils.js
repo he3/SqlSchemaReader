@@ -42,6 +42,7 @@ exports.executeSql = function (config, command, rowCallback, requestCallback, er
 	connection.on('connect', function (err) {
 		if (err) {
 			errorCallback(err.name + ': ' + err.message + '\r\n[' + err.code + ']');
+			connection.close();
 			return;
 		}
 
@@ -77,6 +78,7 @@ exports.executeSqlFmtOnly = function (config, command, columnMetadataCallback, r
 	connection.on('connect', function (err) {
 		if (err) {
 			errorCallback(err.name + ': ' + err.message + '\r\n[' + err.code + ']');
+			connection.close();
 			return;
 		}
 

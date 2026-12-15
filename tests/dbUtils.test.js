@@ -148,6 +148,7 @@ test("executeSql forwards formatted connection errors", () => {
 
     connections[0].emit("connect", { name: "ConnectionError", message: "Failed", code: "EFAIL" });
     assert.equal(requestError, "ConnectionError: Failed\r\n[EFAIL]");
+    assert.equal(connections[0].closed, true);
 });
 
 test("executeSql closes connection and forwards request errors", () => {
