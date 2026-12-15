@@ -1,46 +1,61 @@
 var tedious = require('tedious');
 var Connection = tedious.Connection;
 var Request = tedious.Request;
-var TYPES = require('tedious').TYPES;
+var TYPES = tedious.TYPES;
 
 
 exports.TYPES = TYPES;
 
-exports.executeSql = function (config, command, rowCallback, requestCallback, errorCallback) {
-
-	var connection = new Connection({
-		userName: config.username,
-		password: config.password,
+// Builds a tedious Connection using the configuration shape required by
+// tedious >= 4 (credentials live under `authentication.options`).
+function createConnection(config) {
+	return new Connection({
 		server: config.server,
+		authentication: {
+			type: 'default',
+			options: {
+				userName: config.username,
+				password: config.password
+			}
+		},
 		options: {
 			database: config.database,
 			connectTimeout: 30 * 1000,
-			requestTimeout: 30 * 1000
+			requestTimeout: 30 * 1000,
+			// Let callers control encryption and any other connection options,
+			// e.g. { encrypt: true, trustServerCertificate: true }.
+			...config.options
 		}
-		// If you're on Windows Azure, you will need this:
-		//options: {encrypt: true}
 	});
+}
+
+function addParameters(req, command) {
+	if (command.parms) {
+		command.parms.forEach(p => req.addParameter(p.name, p.type, p.value));
+	}
+}
+
+exports.executeSql = function (config, command, rowCallback, requestCallback, errorCallback) {
+
+	var connection = createConnection(config);
 
 	connection.on('connect', function (err) {
 		if (err) {
 			errorCallback(err.name + ': ' + err.message + '\r\n[' + err.code + ']');
-			//console.error('Connect Failed. Error:', err);
+			connection.close();
 			return;
 		}
 
 		var req = new Request(command.sql, function (err, rowCount) {
 			if (err) {
 				errorCallback(err);
-				//console.log('Request Failed:' + err);
 			} else {
 				requestCallback(rowCount);
 			}
 			connection.close();
 		});
 
-		if (command.parms) {
-			command.parms.forEach(p => req.addParameter(p.name, p.type, p.value));
-		}
+		addParameters(req, command);
 
 		req.on('row', function (columns) {
 			rowCallback(columns);
@@ -48,30 +63,22 @@ exports.executeSql = function (config, command, rowCallback, requestCallback, er
 
 		connection.execSql(req);
 	});
+
+	// Tedious >= 2.1 requires connect() to be called explicitly; otherwise the
+	// 'connect' event never fires.
+	connection.connect();
 };
 
 
 
 exports.executeSqlFmtOnly = function (config, command, columnMetadataCallback, requestCallback, errorCallback) {
 
-	var connection = new Connection({
-		userName: config.username,
-		password: config.password,
-		server: config.server,
-		options: {
-			database: config.database,
-			connectTimeout: 30 * 1000,
-			requestTimeout: 30 * 1000
-		}
-		// If you're on Windows Azure, you will need this:
-		//options: {encrypt: true}
-	});
+	var connection = createConnection(config);
 
 	connection.on('connect', function (err) {
-		let _rowCount = 0;
 		if (err) {
 			errorCallback(err.name + ': ' + err.message + '\r\n[' + err.code + ']');
-			//console.error('Connect Failed. Error:', err);
+			connection.close();
 			return;
 		}
 
@@ -80,17 +87,13 @@ exports.executeSqlFmtOnly = function (config, command, columnMetadataCallback, r
 			function (err, rowCount) {
 				if (err) {
 					errorCallback(err);
-					//console.log('Request Failed:' + err);
 				} else {
-					_rowCount = rowCount;
-					requestCallback(_rowCount);
+					requestCallback(rowCount);
 				}
 				connection.close();
 			});
 
-		if (command.parms) {
-			command.parms.forEach(p => req.addParameter(p.name, p.type, p.value));
-		}
+		addParameters(req, command);
 
 		req.on('columnMetadata', function (columns) {
 			columnMetadataCallback(columns);
@@ -98,4 +101,8 @@ exports.executeSqlFmtOnly = function (config, command, columnMetadataCallback, r
 
 		connection.execSql(req);
 	});
+
+	// Tedious >= 2.1 requires connect() to be called explicitly; otherwise the
+	// 'connect' event never fires.
+	connection.connect();
 };
