@@ -14,6 +14,6 @@
   },
   "homepage": "https://github.com/he3/SqlSchemaReader#readme",
   "dependencies": {
-    "tedious": "2.0.0"
+    "tedious": "20.4.1"
   }
 }
