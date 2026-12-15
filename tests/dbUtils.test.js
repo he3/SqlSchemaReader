@@ -36,6 +36,10 @@ function createMockTedious() {
             this.executedRequest = request;
         }
 
+        connect() {
+            this.connectCalled = true;
+        }
+
         close() {
             this.closed = true;
         }
@@ -96,15 +100,22 @@ test("executeSql executes request and routes row and completion callbacks", () =
     assert.equal(connections.length, 1);
     const connection = connections[0];
     assert.deepEqual(connection.config, {
-        userName: "user",
-        password: "pass",
         server: "server",
+        authentication: {
+            type: "default",
+            options: {
+                userName: "user",
+                password: "pass"
+            }
+        },
         options: {
             database: "db",
             connectTimeout: 30000,
             requestTimeout: 30000
         }
     });
+
+    assert.equal(connection.connectCalled, true);
 
     connection.emit("connect", null);
 
@@ -191,4 +202,32 @@ test("executeSqlFmtOnly wraps SQL and emits column metadata callback", () => {
     assert.equal(requestRowCount, 1);
     assert.equal(requestError, null);
     assert.equal(connection.closed, true);
+    assert.equal(connection.connectCalled, true);
+});
+
+test("executeSql merges caller-provided connection options", () => {
+    const { tedious, connections } = createMockTedious();
+    const dbUtils = loadDbUtilsWithMockTedious(tedious);
+
+    dbUtils.executeSql(
+        {
+            username: "user",
+            password: "pass",
+            server: "server",
+            database: "db",
+            options: { encrypt: true, trustServerCertificate: true }
+        },
+        { sql: "SELECT 1" },
+        () => { },
+        () => { },
+        () => { }
+    );
+
+    assert.deepEqual(connections[0].config.options, {
+        database: "db",
+        connectTimeout: 30000,
+        requestTimeout: 30000,
+        encrypt: true,
+        trustServerCertificate: true
+    });
 });

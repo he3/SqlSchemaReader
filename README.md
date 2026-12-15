@@ -15,7 +15,9 @@ async function go(){
         "server":"server",
         "database": "dbName",
         "username":"",
-        "password":""  
+        "password":"",
+        // Optional tedious connection options, e.g. for encryption:
+        "options": { "encrypt": true, "trustServerCertificate": true }
     };
 
     // Tables
@@ -73,6 +75,13 @@ async function go(){
 
 go();
 ```
+
+## Connection options
+`username` and `password` are mapped to tedious default authentication.
+The optional `options` object is passed straight through to the tedious
+`Connection` options. Tedious encrypts connections by default, so when
+connecting to a server without a trusted certificate set
+`options: { encrypt: true, trustServerCertificate: true }`.
 
 ## Outputs
 ```javascript
