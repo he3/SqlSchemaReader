@@ -3,6 +3,9 @@
   "version": "3.4.1",
   "description": "Read Sql Server database schema.",
   "main": "./src/index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/he3/SqlSchemaReader.git"
